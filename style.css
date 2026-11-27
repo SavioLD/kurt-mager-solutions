@@ -16,8 +16,8 @@
   --ring:0 0 0 4px rgba(26,130,69,.16);
   --shell:1160px;
   --grad:linear-gradient(120deg,var(--green) 0%, #1f8f72 36%, #2a6fb0 70%, var(--navy-600) 100%);
-  --font:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
-  --disp:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  --font:Arial,Helvetica,'Segoe UI',system-ui,sans-serif;
+  --disp:Arial,Helvetica,'Segoe UI',system-ui,sans-serif;
 }
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth}
