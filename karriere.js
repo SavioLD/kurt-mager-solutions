@@ -241,39 +241,72 @@
   function submit() {
     submitted = true;
     const ref = "KM-BEW-" + new Date().getFullYear() + "-" + Math.floor(1000 + Math.random() * 9000);
-    const L = [
-      "Stelle: " + state.position,
-      "Name: " + [state.anrede, state.vorname, state.nachname].filter(Boolean).join(" "),
-      "E-Mail: " + state.email,
-      "Telefon: " + (state.phone || "—"),
-      "Wohnort: " + [state.plz, state.ort].filter(Boolean).join(" ") || "—",
-      "Führerschein Klasse B: " + (state.fuehrerschein || "—"),
-      "Staplerschein: " + (state.stapler || "—"),
-      "Erfahrung Lager/Logistik: " + (state.erfahrung || "—"),
-      "Umfang: " + (state.umfang || "—"),
-      "Frühester Eintritt: " + (state.start || "—"),
-      "Gehaltsvorstellung: " + (state.gehalt || "—"),
-      "Unterlagen: " + (files.map((f) => f.name).join(", ") || "—"),
-      "Nachricht: " + (state.message || "—"),
-      "Referenz: " + ref,
-    ];
-    const mailto = "mailto:info@mager-solutions.de?subject=" + encodeURIComponent("Bewerbung – " + state.position + " – " + state.vorname + " " + state.nachname) + "&body=" + encodeURIComponent(L.join("\n"));
+    const fn = files.map((f) => f.name).join(", ") || "—";
+    // Echter Versand an den Posteingang via Web3Forms – wie beim Anfrage-Formular.
+    const _canAttach = files.length > 0 && !files.some((f) => f.size > 5 * 1024 * 1024) && files.reduce((s, f) => s + f.size, 0) <= 15 * 1024 * 1024;
+    const fields = {
+      access_key: "c6eb7fa2-94d4-467d-9405-d3d36699123d",
+      subject: "Bewerbung – " + state.position + " – " + [state.vorname, state.nachname].filter(Boolean).join(" ") + " (" + ref + ")",
+      from_name: "Website Kurt Mager Solutions",
+      botcheck: "",
+      Referenz: ref,
+      Stelle: state.position || "—",
+      name: [state.anrede, state.vorname, state.nachname].filter(Boolean).join(" "),
+      email: state.email || "",
+      Telefon: state.phone || "—",
+      Wohnort: [state.plz, state.ort].filter(Boolean).join(" ") || "—",
+      "Führerschein Klasse B": state.fuehrerschein || "—",
+      Staplerschein: state.stapler || "—",
+      "Erfahrung Lager/Logistik": state.erfahrung || "—",
+      Umfang: state.umfang || "—",
+      "Frühester Eintritt": state.start || "—",
+      Gehaltsvorstellung: state.gehalt || "—",
+      Nachricht: state.message || "—",
+      Unterlagen: files.length ? fn + (_canAttach ? " (siehe Anhang)" : " — folgen per E-Mail") : "—",
+    };
+    const _docMail = "mailto:info@mager-solutions.de?subject=" + encodeURIComponent("Unterlagen zur Bewerbung " + ref) + "&body=" + encodeURIComponent("Guten Tag,\n\nanbei meine Unterlagen zur Bewerbung " + ref + " auf die Stelle " + state.position + ".\nDateien: " + fn + "\n\n(Bitte die Datei(en) an diese E-Mail anhängen.)\n\nViele Grüße\n" + [state.vorname, state.nachname].filter(Boolean).join(" "));
+    const _docBox = files.length ? `<div id="kmDocBox" style="display:none;margin:16px 0 2px;padding:15px 17px;background:var(--green-50);border:1px solid #cdeccf;border-radius:14px;text-align:left">
+          <p style="font-size:.9rem;color:var(--slate);margin:0 0 12px;line-height:1.5">Bitte senden Sie Ihre Unterlage${files.length > 1 ? "n" : ""} noch kurz per E-Mail an uns – ein Klick, Datei anhängen, absenden.</p>
+          <a class="btn btn--primary" href="${_docMail}">Unterlagen per E-Mail senden</a>
+        </div>` : "";
     wizard.classList.remove("has-prev");
     progress.querySelectorAll(".pstep").forEach((p) => { p.classList.remove("is-active"); p.classList.add("is-done"); p.querySelector(".pstep__num").innerHTML = I.check; });
     $(".wizard__nav").style.display = "none";
     body.innerHTML = `<div class="done">
         <div class="done__badge">${I.party}</div>
-        <h3>Bewerbung eingegangen — danke, ${esc(state.vorname || "")}!</h3>
-        <p>Wir haben Ihre Bewerbung auf <strong>${esc(state.position)}</strong> erhalten und melden uns in der Regel zeitnah bei Ihnen.</p>
+        <h3>Vielen Dank, ${esc(state.vorname || "")}!</h3>
+        <p id="kmBewSendMsg">Ihre Bewerbung auf <strong>${esc(state.position)}</strong> wird übermittelt …</p>
         <div class="done__ref">Ihre Referenz: <b>${ref}</b></div>
+        ${_docBox}
         <div class="done__actions">
-          <a class="btn btn--primary" href="${mailto}">Bewerbung als E-Mail öffnen</a>
-          <button type="button" class="btn btn--ghost" id="restart">Neue Bewerbung</button>
+          <button type="button" class="btn btn--primary" id="restart">Neue Bewerbung</button>
         </div>
-        <p style="font-size:.82rem;color:var(--muted);margin-top:14px">Hinweis: Bitte hängen Sie Ihre Unterlagen an die sich öffnende E-Mail an.</p>
       </div>`;
     $("#restart").addEventListener("click", reset);
     burst();
+    const revealDoc = () => { const bx = document.getElementById("kmDocBox"); if (bx) bx.style.display = ""; };
+    const fd = new FormData();
+    Object.keys(fields).forEach((k) => fd.append(k, fields[k]));
+    if (_canAttach) files.forEach((f, i) => fd.append(i === 0 ? "attachment" : "attachment_" + (i + 1), f, f.name));
+    fetch("https://api.web3forms.com/submit", { method: "POST", body: fd })
+      .then((r) => r.json())
+      .then((d) => {
+        const m = document.getElementById("kmBewSendMsg");
+        if (d && d.success) {
+          if (m) m.innerHTML = "Ihre Bewerbung ist bei uns eingegangen – wir melden uns zeitnah bei Ihnen." + (_canAttach ? " Ihre Unterlage" + (files.length > 1 ? "n wurden" : " wurde") + " mitgesendet." : "");
+          if (files.length && !_canAttach) revealDoc();
+        } else {
+          if (m) m.innerHTML = "Da ist leider etwas schiefgelaufen. Bitte versuchen Sie es gleich noch einmal oder kontaktieren Sie uns direkt: info@mager-solutions.de · 0741 280014-0.";
+          console.error("Web3Forms Antwort:", d);
+          if (files.length) revealDoc();
+        }
+      })
+      .catch((err) => {
+        const m = document.getElementById("kmBewSendMsg");
+        if (m) m.innerHTML = "Da ist leider etwas schiefgelaufen. Bitte versuchen Sie es gleich noch einmal oder kontaktieren Sie uns direkt: info@mager-solutions.de · 0741 280014-0.";
+        console.error("Web3Forms Fehler:", err);
+        if (files.length) revealDoc();
+      });
   }
   function reset() {
     Object.assign(state, { position: "", anrede: "", vorname: "", nachname: "", email: "", phone: "", plz: "", ort: "", fuehrerschein: "", stapler: "", erfahrung: "", umfang: "", start: "", gehalt: "", message: "", privacy: false });
